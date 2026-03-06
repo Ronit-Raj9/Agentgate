@@ -1,0 +1,235 @@
+# AgentGate Policy Rules
+#
+# These rules are evaluated in order. First match wins.
+# Actions: allow, deny, escalate
+#
+# Rule structure:
+# - name: Human-readable rule name
+#   event: Hook event type (PreToolUse, SessionStart, etc.)
+#   match: Conditions that must match
+#     tool_name: Exact tool name (optional)
+#     input_contains: Substrings that must appear in input (optional)
+#     input_regex: Regex patterns to match (optional)
+#   action: allow | deny | escalate
+#   reason: Human-readable explanation
+#   priority: Higher = evaluated first (default: 0)
+#   enabled: true | false
+
+version: "1.0"
+description: "Default AgentGate policy ruleset"
+
+rules:
+  # === CRITICAL: Block destructive file operations ===
+  - name: "Block rm -rf (recursive force delete)"
+    event: PreToolUse
+    match:
+      tool_name: "Bash"
+      input_contains:
+        - "rm -rf"
+        - "rm -r -f"
+        - "rm -fr"
+    action: deny
+    reason: "Destructive recursive delete operations are blocked to prevent data loss"
+    priority: 100
+    enabled: true
+
+  - name: "Block shred command"
+    event: PreToolUse
+    match:
+      tool_name: "Bash"
+      input_contains:
+        - "shred"
+    action: deny
+    reason: "File shredding operations are blocked"
+    priority: 100
+    enabled: true
+
+  - name: "Block dd to critical devices"
+    event: PreToolUse
+    match:
+      tool_name: "Bash"
+      input_regex:
+        - "dd\\s+.*of=/dev/(sd[a-z]|nvme[0-9]+)"
+    action: deny
+    reason: "Writing to block devices is blocked to prevent data loss"
+    priority: 100
+    enabled: true
+
+  # === Database destructive operations ===
+  - name: "Block DROP TABLE"
+    event: PreToolUse
+    match:
+      tool_name: "Bash"
+      input_regex:
+        - "(?i)drop\\s+table"
+        - "(?i)drop\\s+database"
+    action: deny
+    reason: "Destructive database operations are blocked"
+    priority: 100
+    enabled: true
+
+  - name: "Block TRUNCATE"
+    event: PreToolUse
+    match:
+      tool_name: "Bash"
+      input_regex:
+        - "(?i)truncate\\s+table"
+    action: deny
+    reason: "Table truncation operations are blocked"
+    priority: 100
+    enabled: true
+
+  # === Git operations requiring approval ===
+  - name: "Require approval for git push"
+    event: PreToolUse
+    match:
+      tool_name: "Bash"
+      input_contains:
+        - "git push"
+    action: escalate
+    reason: "Git push requires human approval to prevent accidental remote changes"
+    priority: 50
+    enabled: true
+
+  - name: "Require approval for git push --force"
+    event: PreToolUse
+    match:
+      tool_name: "Bash"
+      input_contains:
+        - "git push --force"
+        - "git push -f"
+        - "git push --force-with-lease"
+    action: escalate
+    reason: "Force push requires human approval due to history rewriting"
+    priority: 75
+    enabled: true
+
+  - name: "Require approval for git reset --hard"
+    event: PreToolUse
+    match:
+      tool_name: "Bash"
+      input_contains:
+        - "git reset --hard"
+        - "git reset -hard"
+    action: escalate
+    reason: "Hard reset requires approval as it discards uncommitted changes"
+    priority: 75
+    enabled: true
+
+  # === Network and external calls ===
+  - name: "Require approval for curl with POST/PUT/DELETE"
+    event: PreToolUse
+    match:
+      tool_name: "Bash"
+      input_regex:
+        - "curl\\s+.*-X\\s*(POST|PUT|DELETE|PATCH)"
+        - "curl\\s+.*--request\\s*(POST|PUT|DELETE|PATCH)"
+    action: escalate
+    reason: "State-changing HTTP requests require approval"
+    priority: 50
+    enabled: true
+
+  - name: "Allow curl GET requests"
+    event: PreToolUse
+    match:
+      tool_name: "Bash"
+      input_contains:
+        - "curl"
+    action: allow
+    reason: "Read-only HTTP requests are allowed"
+    priority: 10
+    enabled: true
+
+  # === File operations ===
+  - name: "Require approval for Write to sensitive paths"
+    event: PreToolUse
+    match:
+      tool_name: "Write"
+      input_regex:
+        - "file_path.*(/etc/|/usr/|/bin/|/sbin/)"
+    action: escalate
+    reason: "Writing to system directories requires approval"
+    priority: 75
+    enabled: true
+
+  - name: "Allow Read operations"
+    event: PreToolUse
+    match:
+      tool_name: "Read"
+    action: allow
+    reason: "File read operations are allowed"
+    priority: 10
+    enabled: true
+
+  - name: "Allow Glob operations"
+    event: PreToolUse
+    match:
+      tool_name: "Glob"
+    action: allow
+    reason: "File pattern matching operations are allowed"
+    priority: 10
+    enabled: true
+
+  - name: "Allow Grep operations"
+    event: PreToolUse
+    match:
+      tool_name: "Grep"
+    action: allow
+    reason: "Text search operations are allowed"
+    priority: 10
+    enabled: true
+
+  # === Agent operations ===
+  - name: "Allow Agent subagent spawn"
+    event: PreToolUse
+    match:
+      tool_name: "Agent"
+    action: allow
+    reason: "Spawning subagents is allowed"
+    priority: 10
+    enabled: true
+
+  # === Web operations ===
+  - name: "Allow WebFetch"
+    event: PreToolUse
+    match:
+      tool_name: "WebFetch"
+    action: allow
+    reason: "Web fetch operations are allowed"
+    priority: 10
+    enabled: true
+
+  - name: "Allow WebSearch"
+    event: PreToolUse
+    match:
+      tool_name: "WebSearch"
+    action: allow
+    reason: "Web search operations are allowed"
+    priority: 10
+    enabled: true
+
+  # === Session events ===
+  - name: "Allow SessionStart"
+    event: SessionStart
+    match: {}
+    action: allow
+    reason: "Session start events are always allowed"
+    priority: 0
+    enabled: true
+
+  - name: "Allow SessionEnd"
+    event: SessionEnd
+    match: {}
+    action: allow
+    reason: "Session end events are always allowed"
+    priority: 0
+    enabled: true
+
+  # === Default fallback ===
+  - name: "Default allow for unknown operations"
+    event: PreToolUse
+    match: {}
+    action: allow
+    reason: "No matching policy - allowing by default"
+    priority: -100
+    enabled: true
