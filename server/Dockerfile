@@ -6,7 +6,7 @@ FROM python:3.12-slim as builder
 WORKDIR /app
 
 # Install dependencies
-COPY requirements.txt .
+COPY server/requirements.txt .
 RUN pip install --no-cache-dir --user -r requirements.txt
 
 # Production stage
@@ -22,7 +22,7 @@ COPY --from=builder /root/.local /home/appuser/.local
 
 # Copy application code
 COPY server/ ./server/
-COPY schema.sql ./schema.sql
+COPY server/schema.sql ./schema.sql
 
 # Set environment
 ENV PATH=/home/appuser/.local/bin:$PATH

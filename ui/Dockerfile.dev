@@ -6,10 +6,10 @@ FROM node:20-alpine
 WORKDIR /app
 
 # Copy package files
-COPY package.json package-lock.json* ./
+COPY package.json ./
 
-# Install dependencies
-RUN npm ci
+# Install dependencies (use npm install since we don't have package-lock.json in dev)
+RUN npm install
 
 # Copy source
 COPY . .
