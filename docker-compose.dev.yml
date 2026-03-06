@@ -1,0 +1,41 @@
+# AgentGate Development Overrides
+# Use with: docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+
+version: "3.9"
+
+services:
+  agentgate-server:
+    build:
+      context: .
+      dockerfile: server/Dockerfile.dev
+    environment:
+      LOG_LEVEL: DEBUG
+      REDIS_URL: redis://redis:6379
+    volumes:
+      - ./server:/app/server:ro
+      - ./policies.yaml:/app/policies.yaml
+      - ./schema.sql:/app/schema.sql:ro
+    ports:
+      - "8080:8080"
+      - "5678:5678"  # Debugpy port
+
+  agentgate-ui:
+    build:
+      context: ./ui
+      dockerfile: Dockerfile.dev
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8080
+    volumes:
+      - ./ui:/app:ro
+      - /app/node_modules
+      - /app/.next
+    ports:
+      - "3000:3000"
+
+  redis:
+    ports:
+      - "6379:6379"
+
+  postgres:
+    ports:
+      - "5432:5432"
