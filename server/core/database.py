@@ -16,7 +16,10 @@ from sqlalchemy.ext.asyncio import (
 from sqlalchemy.orm import DeclarativeBase
 
 # Database URL from environment
-DATABASE_URL = os.getenv("DATABASE_URL", "postgresql+asyncpg://postgres:postgres@localhost:5432/agentgate")
+DATABASE_URL = os.getenv(
+    "DATABASE_URL",
+    "postgresql+asyncpg://postgres:postgres@localhost:5432/agentgate",
+)
 
 
 class Base(DeclarativeBase):
@@ -88,28 +91,13 @@ async def get_db_context() -> AsyncGenerator[AsyncSession, None]:
 
 async def init_db() -> None:
     """
-    Initialize database schema.
+    Initialize database schema using SQLAlchemy ORM.
 
-    Reads schema.sql and applies it to the database.
-    Safe to call multiple times (uses IF NOT EXISTS).
+    Creates all tables defined in models/db.py.
+    Safe to call multiple times (uses CREATE TABLE IF NOT EXISTS).
     """
-    schema_path = os.path.join(
-        os.path.dirname(os.path.dirname(__file__)),
-        "schema.sql",
-    )
+    # Import models to register them with Base metadata
+    from server.models.db import HookEvent, Session, Approval, PolicyChange, ProjectContext  # noqa: F401
 
-    try:
-        with open(schema_path, "r") as f:
-            schema_sql = f.read()
-
-        # Split by semicolons and execute each statement
-        statements = [stmt.strip() for stmt in schema_sql.split(";") if stmt.strip()]
-
-        async with engine.begin() as conn:
-            for statement in statements:
-                if statement and not statement.startswith("--"):
-                    await conn.execute(statement)
-
-    except FileNotFoundError:
-        # Schema file not found - tables may already exist
-        pass
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
