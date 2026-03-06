@@ -1,0 +1,22 @@
+{
+  "hooks": {
+    "PreToolUse": [{
+      "matcher": ".*",
+      "hooks": [{
+        "type": "http",
+        "url": "http://localhost:8080/hook/pre-tool-use",
+        "timeout": 30,
+        "headers": { "Authorization": "Bearer $AGENTGATE_TOKEN" },
+        "allowedEnvVars": ["AGENTGATE_TOKEN"]
+      }]
+    }],
+    "SessionStart": [{
+      "hooks": [{
+        "type": "http",
+        "url": "http://localhost:8080/hook/session-start",
+        "headers": { "Authorization": "Bearer $AGENTGATE_TOKEN" },
+        "allowedEnvVars": ["AGENTGATE_TOKEN"]
+      }]
+    }]
+  }
+}
