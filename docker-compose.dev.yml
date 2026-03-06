@@ -14,9 +14,8 @@ services:
     volumes:
       - ./server:/app/server:ro
       - ./policies.yaml:/app/policies.yaml
-      - ./schema.sql:/app/schema.sql:ro
     ports:
-      - "8080:8080"
+      - "8090:8080"
       - "5678:5678"  # Debugpy port
 
   agentgate-ui:
@@ -26,7 +25,7 @@ services:
     environment:
       NEXT_PUBLIC_API_URL: http://localhost:8080
     volumes:
-      - ./ui:/app:ro
+      - ./ui:/app
       - /app/node_modules
       - /app/.next
     ports:

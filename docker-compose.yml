@@ -57,8 +57,6 @@ services:
       NTFY_SERVER: ${NTFY_SERVER:-https://ntfy.sh}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
-    ports:
-      - "8080:8080"
     volumes:
       - ./policies.yaml:/app/policies.yaml:ro
     networks:
